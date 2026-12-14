@@ -58,7 +58,28 @@ const editToggle=document.getElementById('editToggle'),editNote=document.getElem
 let sharedState={edits:{},checks:{}}, sharedPassword=sessionStorage.getItem('budapestEditPassword')||'', sharedReady=false;
 function setSyncStatus(text,ok=true){let el=document.getElementById('syncStatus');if(!el){el=document.createElement('span');el.id='syncStatus';el.style.cssText='font-size:.85rem;margin-right:10px;color:#237a4b';editToggle.parentNode.insertBefore(el,editToggle);}el.textContent=text;el.style.color=ok?'#237a4b':'#b4233d';}
 async function loadSharedState(){try{const r=await fetch('/api/data',{cache:'no-store'});if(r.ok){const data=await r.json();sharedState={edits:data.edits||{},checks:data.checks||{}};sharedReady=true;applySharedChecks();setSyncStatus(' · Dati online caricati');}else{setSyncStatus(' · Dati online non disponibili',false)}}catch(e){setSyncStatus(' · Connessione non disponibile',false)}}
-async function saveSharedState(){if(!sharedPassword){sharedPassword=prompt('Inserisci la password di modifica');if(!sharedPassword)return false;sessionStorage.setItem('budapestEditPassword',sharedPassword)}try{const r=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json','X-Edit-Password':sharedPassword},body:JSON.stringify(sharedState)});if(r.status===401){sessionStorage.removeItem('budapestEditPassword');sharedPassword='';alert('Password non corretta. Riprova.');return false}if(!r.ok){alert('Non riesco a salvare le modifiche online. Controlla la configurazione Cloudflare.');setSyncStatus(' · Errore di salvataggio',false);return false}setSyncStatus(' · Salvato online');return true}catch(e){setSyncStatus(' · Errore di connessione',false);alert('Non riesco a raggiungere il servizio di salvataggio online.');return false}}
+
+async function saveSharedState(){
+  try{
+    const r=await fetch('/api/data',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(sharedState)
+    });
+    if(!r.ok){
+      alert('Non riesco a salvare le modifiche online. Controlla la configurazione Cloudflare.');
+      setSyncStatus(' · Errore di salvataggio',false);
+      return false;
+    }
+    setSyncStatus(' · Salvato online');
+    return true;
+  }catch(e){
+    setSyncStatus(' · Errore di connessione',false);
+    alert('Non riesco a raggiungere il servizio di salvataggio online.');
+    return false;
+  }
+}
+
 function applySharedChecks(){document.querySelectorAll('input[type=checkbox][id^="c"]').forEach(c=>{if(Object.prototype.hasOwnProperty.call(sharedState.checks,c.id))c.checked=!!sharedState.checks[c.id]})}
 function enableEditing(){document.body.classList.add('editing');editNote.hidden=false;document.querySelectorAll('main h1,main h2,main h3,main h4,main p,main li,main .maplink strong,main .maplink span,main .restaurant,main .route-step').forEach((el,i)=>{if(el.closest('#budapest-map')||el.dataset.editReady)return;el.dataset.editReady='1';el.dataset.editable='true';const key='item-'+i;const saved=sharedState.edits[key];if(saved!==undefined){let t=el.querySelector('[data-user-text]');if(!t){t=document.createElement('span');t.dataset.userText='1';el.prepend(t)}t.textContent=saved}const btn=document.createElement('button');btn.className='pencil-edit';btn.type='button';btn.textContent='✏️';btn.title='Modifica questa voce';btn.addEventListener('click',async()=>{const textEl=el.querySelector('[data-user-text]');const old=(textEl?textEl.textContent:el.innerText).replace(/\s*✏️\s*$/,'').trim();const next=prompt('Modifica il testo:',old);if(next!==null){let t=el.querySelector('[data-user-text]');if(!t){t=document.createElement('span');t.dataset.userText='1';el.prepend(t)}t.textContent=next;sharedState.edits[key]=next;await saveSharedState()}});el.appendChild(btn)})}
 editToggle?.addEventListener('click',async()=>{if(!document.body.classList.contains('editing')){if(!sharedReady)await loadSharedState();enableEditing();editToggle.textContent='✓ Fine modifiche'}else{document.body.classList.remove('editing');editNote.hidden=true;editToggle.textContent='✏️ Modifica il sito'}});
