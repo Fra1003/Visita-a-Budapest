@@ -81,7 +81,54 @@ async function saveSharedState(){
 }
 
 function applySharedChecks(){document.querySelectorAll('input[type=checkbox][id^="c"]').forEach(c=>{if(Object.prototype.hasOwnProperty.call(sharedState.checks,c.id))c.checked=!!sharedState.checks[c.id]})}
-function enableEditing(){document.body.classList.add('editing');editNote.hidden=false;document.querySelectorAll('main h1,main h2,main h3,main h4,main p,main li,main .maplink strong,main .maplink span,main .restaurant,main .route-step').forEach((el,i)=>{if(el.closest('#budapest-map')||el.dataset.editReady)return;el.dataset.editReady='1';el.dataset.editable='true';const key='item-'+i;const saved=sharedState.edits[key];if(saved!==undefined){let t=el.querySelector('[data-user-text]');if(!t){t=document.createElement('span');t.dataset.userText='1';el.prepend(t)}t.textContent=saved}const btn=document.createElement('button');btn.className='pencil-edit';btn.type='button';btn.textContent='✏️';btn.title='Modifica questa voce';btn.addEventListener('click',async()=>{const textEl=el.querySelector('[data-user-text]');const old=(textEl?textEl.textContent:el.innerText).replace(/\s*✏️\s*$/,'').trim();const next=prompt('Modifica il testo:',old);if(next!==null){let t=el.querySelector('[data-user-text]');if(!t){t=document.createElement('span');t.dataset.userText='1';el.prepend(t)}t.textContent=next;sharedState.edits[key]=next;await saveSharedState()}});el.appendChild(btn)})}
+function enableEditing(){
+  document.body.classList.add('editing');
+  editNote.hidden=false;
+  document.querySelectorAll('main h1,main h2,main h3,main h4,main p,main li,main .maplink strong,main .maplink span,main .restaurant,main .route-step').forEach((el,i)=>{
+    if(el.closest('#budapest-map')||el.dataset.editReady)return;
+    el.dataset.editReady='1';
+    el.dataset.editable='true';
+    const key='item-'+i;
+    const saved=sharedState.edits[key];
+    let t=el.querySelector('[data-user-text]');
+    if(saved!==undefined){
+      if(!t){
+        t=document.createElement('span');
+        t.dataset.userText='1';
+        el.prepend(t);
+      }
+      t.textContent=saved;
+      el.childNodes.forEach(node=>{
+        if(node!==t&&node.nodeType===Node.TEXT_NODE)node.textContent='';
+      });
+    }
+    const btn=document.createElement('button');
+    btn.className='pencil-edit';
+    btn.type='button';
+    btn.textContent='✏️';
+    btn.title='Modifica questa voce';
+    btn.addEventListener('click',async()=>{
+      const textEl=el.querySelector('[data-user-text]');
+      const old=(textEl?textEl.textContent:el.innerText).replace(/\s*✏️\s*$/,'').trim();
+      const next=prompt('Modifica il testo:',old);
+      if(next!==null){
+        let t=el.querySelector('[data-user-text]');
+        if(!t){
+          t=document.createElement('span');
+          t.dataset.userText='1';
+          el.prepend(t);
+        }
+        t.textContent=next;
+        el.childNodes.forEach(node=>{
+          if(node!==t&&node.nodeType===Node.TEXT_NODE)node.textContent='';
+        });
+        sharedState.edits[key]=next;
+        await saveSharedState();
+      }
+    });
+    el.appendChild(btn);
+  });
+}
 editToggle?.addEventListener('click',async()=>{if(!document.body.classList.contains('editing')){if(!sharedReady)await loadSharedState();enableEditing();editToggle.textContent='✓ Fine modifiche'}else{document.body.classList.remove('editing');editNote.hidden=true;editToggle.textContent='✏️ Modifica il sito'}});
 window.addEventListener('load',()=>{initBudapestMap();loadSharedState()});
 
